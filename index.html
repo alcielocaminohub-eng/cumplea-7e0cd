@@ -181,12 +181,19 @@
   <button id="vNext">›</button>
   <div id="vCont"></div>
 </div>
+ 
+<!-- SDKs compat de Firebase y configuración del proyecto -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
 
 <script>
-/* ====== PERSONALIZA AQUÍ ====== */
-const NOMBRE  = "Aurelio";
-const MENSAJE = "Hermano, gracias por ser parte de nuestra familia y en la vida. Dios colme todo el deseo de tu corazón y te conceda salud, paz y bendiciones. ¡Te queremos mucho! anhela sabiduría y la hallaras te dedico Proverbios 2:1-10! 🙏❤️";
-const FOTOS = [
+ 
+/* ====== VALORES POR DEFECTO (RESPALDO) ====== */
+const NOMBRE_DEFECTO  = "Aurelio";
+const MENSAJE_DEFECTO = "Hermano, gracias por ser parte de nuestra familia y en la vida. Dios colme todo el deseo de tu corazón y te conceda salud, paz y bendiciones. ¡Te queremos mucho! anhela sabiduría y la hallaras te dedico Proverbios 2:1-10! 🙏❤️";
+const FOTOS_DEFECTO = [
   "foto1.jpg",
   "foto2.jpg",
   "foto3.jpg",
@@ -194,12 +201,45 @@ const FOTOS = [
   "foto5.jpg",
   "foto6.jpg"
 ];
-const VOLUMEN = 0.7;   // de 0 (silencio) a 1 (máximo)
-/* =============================== */
+const VOLUMEN = 0.7; // de 0 (silencio) a 1 (máximo)
+/* ============================================ */
 
 const $ = id => document.getElementById(id);
 const colores = ["#ffd27a","#ffffff","#ffb3d9","#a5f3fc","#fff2c4"];
 let lluvia, timers = [];
+
+/* ---------- Cargar datos desde Firestore con respaldo local ---------- */
+async function obtenerDatosCumpleanos() {
+  const params = new URLSearchParams(window.location.search);
+  const idDoc = params.get("id");
+
+  const respaldo = {
+    nombre: NOMBRE_DEFECTO,
+    mensaje: MENSAJE_DEFECTO,
+    fotos: FOTOS_DEFECTO
+  };
+
+  if (!idDoc || typeof db === "undefined") {
+    return respaldo;
+  }
+
+  try {
+    const snap = await db.collection("cumpleanos").doc(idDoc).get();
+    if (!snap.exists) {
+      return respaldo;
+    }
+
+    const data = snap.data() || {};
+    return {
+      nombre: data.nombre || NOMBRE_DEFECTO,
+      mensaje: data.mensaje || MENSAJE_DEFECTO,
+      fotos: Array.isArray(data.fotos) && data.fotos.length > 0 ? data.fotos : FOTOS_DEFECTO
+    };
+  } catch (error) {
+    console.error("Error leyendo Firestore, usando respaldo:", error);
+    return respaldo;
+  }
+}
 
 /* ---------- Música ---------- */
 const audio = $("musica");
@@ -208,7 +248,8 @@ function iniciarMusica(){
   audio.play().then(()=>{
     let v = 0;
     const f = setInterval(()=>{
-      v += 0.05; audio.volume = Math.min(v, VOLUMEN);
+      v += 0.05;
+      audio.volume = Math.min(v, VOLUMEN);
       if(v >= VOLUMEN) clearInterval(f);
     }, 200);
   }).catch(()=>{ /* si no hay archivo, sigue sin música */ });
