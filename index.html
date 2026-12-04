@@ -208,6 +208,11 @@ const $ = id => document.getElementById(id);
 const colores = ["#ffd27a","#ffffff","#ffb3d9","#a5f3fc","#fff2c4"];
 let lluvia, timers = [];
 
+/* Variables activas (inician con el respaldo y se actualizan si hay datos en Firestore) */
+let NOMBRE  = NOMBRE_DEFECTO;
+let MENSAJE = MENSAJE_DEFECTO;
+let FOTOS   = [...FOTOS_DEFECTO];
+
 /* ---------- Cargar datos desde Firestore con respaldo local ---------- */
 async function obtenerDatosCumpleanos() {
   const params = new URLSearchParams(window.location.search);
@@ -216,7 +221,7 @@ async function obtenerDatosCumpleanos() {
   const respaldo = {
     nombre: NOMBRE_DEFECTO,
     mensaje: MENSAJE_DEFECTO,
-    fotos: FOTOS_DEFECTO
+    fotos: [...FOTOS_DEFECTO]
   };
 
   if (!idDoc || typeof db === "undefined") {
@@ -233,7 +238,7 @@ async function obtenerDatosCumpleanos() {
     return {
       nombre: data.nombre || NOMBRE_DEFECTO,
       mensaje: data.mensaje || MENSAJE_DEFECTO,
-      fotos: Array.isArray(data.fotos) && data.fotos.length > 0 ? data.fotos : FOTOS_DEFECTO
+      fotos: Array.isArray(data.fotos) && data.fotos.length > 0 ? data.fotos : [...FOTOS_DEFECTO]
     };
   } catch (error) {
     console.error("Error leyendo Firestore, usando respaldo:", error);
@@ -241,24 +246,36 @@ async function obtenerDatosCumpleanos() {
   }
 }
 
+async function cargarDatosIniciales() {
+  const datos = await obtenerDatosCumpleanos();
+  NOMBRE  = datos.nombre;
+  MENSAJE = datos.mensaje;
+  FOTOS   = datos.fotos;
+}
+
+cargarDatosIniciales();
+
 /* ---------- Música ---------- */
 const audio = $("musica");
 function iniciarMusica(){
+  if (!audio) return;
   audio.volume = 0;
   audio.play().then(()=>{
     let v = 0;
     const f = setInterval(()=>{
-      v += 0.05;
-      audio.volume = Math.min(v, VOLUMEN);
+      v += 0.05; audio.volume = Math.min(v, VOLUMEN);
       if(v >= VOLUMEN) clearInterval(f);
     }, 200);
   }).catch(()=>{ /* si no hay archivo, sigue sin música */ });
-  $("btnMusica").style.display = "block";
+  if ($("btnMusica")) $("btnMusica").style.display = "block";
 }
-$("btnMusica").onclick = () => {
-  audio.muted = !audio.muted;
-  $("btnMusica").textContent = audio.muted ? "🔇" : "🔊";
-};
+if ($("btnMusica")) {
+  $("btnMusica").onclick = () => {
+    if (!audio) return;
+    audio.muted = !audio.muted;
+    $("btnMusica").textContent = audio.muted ? "🔇" : "🔊";
+  };
+}
 
 /* ---------- Confeti ---------- */
 const cv = $("confeti"), ctx = cv.getContext("2d");
@@ -368,7 +385,8 @@ function iniciar(){
   espera(()=>$("repetir").classList.add("ver"), 7000 + FOTOS.length*500);
 }
 
-$("btnAbrir").onclick = () => {
+$("btnAbrir").onclick = async () => {
+  await cargarDatosIniciales();
   $("intro").style.display = "none";
   $("escenario").style.display = "flex";
   iniciarMusica();      // aquí arranca la música (el clic lo permite)
