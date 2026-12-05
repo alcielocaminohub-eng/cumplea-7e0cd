@@ -229,8 +229,13 @@ async function obtenerDatosCumpleanos() {
   }
 
   try {
-    const snap = await db.collection("cumpleanos").doc(idDoc).get();
-    if (!snap.exists) {
+    const consulta = db.collection("cumpleaños").doc(idDoc).get();
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Timeout Firestore")), 2500)
+    );
+
+    const snap = await Promise.race([consulta, timeout]);
+    if (!snap || !snap.exists) {
       return respaldo;
     }
 
@@ -238,21 +243,26 @@ async function obtenerDatosCumpleanos() {
     return {
       nombre: data.nombre || NOMBRE_DEFECTO,
       mensaje: data.mensaje || MENSAJE_DEFECTO,
-      fotos: Array.isArray(data.fotos) && data.fotos.length > 0 ? data.fotos : [...FOTOS_DEFECTO]
+      fotos: Array.isArray(data.fotos) && data.fotos.length ? data.fotos : [...FOTOS_DEFECTO]
     };
   } catch (error) {
-    console.error("Error leyendo Firestore, usando respaldo:", error);
+    console.warn("Usando respaldo para", idDoc, ":", error.message || error);
     return respaldo;
   }
 }
 
 async function cargarDatosIniciales() {
-  const datos = await obtenerDatosCumpleanos();
-  NOMBRE  = datos.nombre;
-  MENSAJE = datos.mensaje;
-  FOTOS   = datos.fotos;
+  try {
+    const datos = await obtenerDatosCumpleanos();
+    NOMBRE = datos.nombre;
+    MENSAJE = datos.mensaje;
+    FOTOS = datos.fotos;
+  } catch (error) {
+    NOMBRE = NOMBRE_DEFECTO;
+    MENSAJE = MENSAJE_DEFECTO;
+    FOTOS = [...FOTOS_DEFECTO];
+  }
 }
-
 cargarDatosIniciales();
 
 /* ---------- Música ---------- */
